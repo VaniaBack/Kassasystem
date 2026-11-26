@@ -344,6 +344,12 @@
     });
   });
 
+  function sortedProducts(){
+    return products.slice().sort(function(a, b){
+      return String(a.name).localeCompare(String(b.name), "sv", { sensitivity: "base", numeric: true });
+    });
+  }
+
   // ---------- Helpers: stock / sales math ----------
   function soldQty(productId){
     var total = 0;
@@ -397,7 +403,7 @@
       productGrid.innerHTML = '<div class="empty-hint">Inga produkter ännu. Gå till fliken <strong>Produkter</strong> och lägg till några innan du säljer.</div>';
       return;
     }
-    productGrid.innerHTML = products.map(function(p){
+    productGrid.innerHTML = sortedProducts().map(function(p){
       var avail = availableToAdd(p);
       var disabled = avail <= 0 ? "disabled" : "";
       var stockLine = "";
@@ -588,7 +594,7 @@
       productListEl.innerHTML = '<div class="empty-hint">Inga produkter ännu.</div>';
       return;
     }
-    productListEl.innerHTML = products.map(function(p){
+    productListEl.innerHTML = sortedProducts().map(function(p){
       var priceTxt = (p.price === null || p.price === undefined) ? "Pris vid kassan" : fmt(p.price);
       var stockTxt = (p.stock === null || p.stock === undefined) ? "Obegränsat lager" : ("Startlager: " + p.stock + " · Sålt: " + soldQty(p.id));
       return '<div class="product-row" data-id="' + p.id + '">' +
