@@ -2,7 +2,7 @@
 // Cachar appen (en enda självständig fil) så att den fungerar offline
 // efter att den öppnats minst en gång med internetuppkoppling.
 
-const CACHE_NAME = "langnas-kassa-v1";
+const CACHE_NAME = "langnas-kassa-v2";
 
 self.addEventListener("install", function(event){
   event.waitUntil(

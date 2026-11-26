@@ -219,6 +219,14 @@
   .modal-actions{display:flex; gap:10px; justify-content:flex-end; margin-top:18px;}
   .hint{font-size:12px; color:var(--ink-soft); margin-top:4px;}
 
+
+  .rcpt h2{text-align:center; margin:0 0 2px; font-size:20px;}
+  .rcpt .pr-meta{text-align:center; font-size:12px; color:var(--ink-soft); margin-bottom:12px;}
+  .rcpt .pr-line{display:flex; justify-content:space-between; font-size:15px; padding:6px 0; border-bottom:1px dashed var(--gold-line);}
+  .rcpt .pr-total{display:flex; justify-content:space-between; font-size:18px; font-weight:700; margin-top:10px; padding-top:8px; border-top:2px solid var(--ink);}
+  .rcpt .pr-method{text-align:center; margin-top:8px; font-size:13px; color:var(--ink-soft);}
+  .rcpt .pr-thanks{text-align:center; margin-top:14px; font-size:13px; color:var(--ink-soft);}
+
   /* ---------- PRINT (kvitto) ---------- */
   #printReceipt{display:none;}
   @media print{
@@ -265,7 +273,7 @@
             <button class="pay-btn" data-method="Swish">Swish</button>
           </div>
           <button id="finalizeBtn" class="btn-primary" disabled>Klarmarkera betalning</button>
-          <button id="printReceiptBtn" class="btn-secondary" style="width:100%;margin-top:10px;display:none;">🖨️ Skriv ut senaste kvittot</button>
+          <button id="printReceiptBtn" class="btn-secondary" style="width:100%;margin-top:10px;display:none;">🧾 Visa senaste kvittot</button>
         </div>
       </div>
     </section>
@@ -508,8 +516,11 @@
     finalizeBtn.disabled = !(cart.length > 0 && selectedMethod);
   }
 
-  var lastSale = null;
+  var LS_LAST = "kassa_last_v1";
+  var lastSale = load(LS_LAST, null);
   var printReceiptBtn = document.getElementById("printReceiptBtn");
+  function saveLast(){ try{ if(lastSale) localStorage.setItem(LS_LAST, JSON.stringify(lastSale)); else localStorage.removeItem(LS_LAST); }catch(e){} }
+  if(lastSale) printReceiptBtn.style.display = "block";
 
   finalizeBtn.addEventListener("click", function(){
     if(cart.length === 0 || !selectedMethod) return;
@@ -524,6 +535,7 @@
     sales.push(sale);
     saveSales();
     lastSale = sale;
+    saveLast();
     printReceiptBtn.style.display = "block";
     cart = []; selectedMethod = null;
     saveCart();
@@ -539,14 +551,34 @@
     var linesHtml = lastSale.items.map(function(it){
       return '<div class="pr-line"><span>' + escapeHtml(it.name) + ' x' + it.qty + '</span><span>' + fmt(it.unitPrice * it.qty) + '</span></div>';
     }).join("");
-    document.getElementById("printReceipt").innerHTML =
+    var receiptHtml =
       '<h2>Kvitto</h2>' +
       '<div class="pr-meta">' + dateTxt + '</div>' +
       linesHtml +
       '<div class="pr-total"><span>Totalt</span><span>' + fmt(lastSale.total) + '</span></div>' +
       '<div class="pr-method">Betalat med ' + escapeHtml(lastSale.method) + '</div>' +
       '<div class="pr-thanks">Tack för köpet!</div>';
-    window.print();
+    document.getElementById("printReceipt").innerHTML = receiptHtml;
+
+    var isStandalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    var canShare = typeof navigator.share === "function";
+    var shareText = "Långnäs Herrgård – kvitto\n" + dateTxt + "\n\n" +
+      lastSale.items.map(function(it){ return it.name + " x" + it.qty + "  " + fmt(it.unitPrice * it.qty); }).join("\n") +
+      "\n\nTotalt: " + fmt(lastSale.total) + "\nBetalat med " + lastSale.method + "\nTack för köpet!";
+
+    var buttons = '<button class="btn-secondary" id="rcClose">Stäng</button>';
+    if(canShare) buttons += '<button class="btn-primary" style="width:auto;padding:12px 20px;" id="rcShare">Dela</button>';
+    if(!isStandalone) buttons += '<button class="btn-primary" style="width:auto;padding:12px 20px;" id="rcPrint">Skriv ut</button>';
+
+    showModal('<div class="rcpt">' + receiptHtml + '</div><div class="modal-actions">' + buttons + '</div>', function(root){
+      root.querySelector("#rcClose").addEventListener("click", hideModal);
+      var shareBtn = root.querySelector("#rcShare");
+      if(shareBtn) shareBtn.addEventListener("click", function(){
+        navigator.share({ title: "Kvitto", text: shareText }).catch(function(){});
+      });
+      var printBtn = root.querySelector("#rcPrint");
+      if(printBtn) printBtn.addEventListener("click", function(){ window.print(); });
+    });
   });
 
   // ---------- Render: product list (Produkter) ----------
@@ -725,6 +757,7 @@
   document.getElementById("resetEventBtn").addEventListener("click", function(){
     if(confirm("Är du säker? Detta rensar alla försäljningar och återställer lagret, men din produktkatalog (namn, priser, startlager) sparas kvar.")){
       sales = []; saveSales();
+      lastSale = null; saveLast(); printReceiptBtn.style.display = "none";
       cart = []; selectedMethod = null; saveCart();
       renderCart(); renderProductGrid(); renderProductList(); renderSummary();
       toast("Nytt evenemang redo");
